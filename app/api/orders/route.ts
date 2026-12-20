@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
 import { orderSchema } from "@/lib/order-validation";
+import { couponDiscount } from "@/lib/coupons";
 
 function generateOrderNumber() {
   const now = new Date();
@@ -51,7 +52,9 @@ export async function POST(request: Request) {
       }
 
       const subtotal = Number(product.price) * data.quantity;
-      const totalAmount = Math.max(subtotal + data.deliveryFee, 0);
+      // Same rule as /api/coupons/validate: discount on subtotal + delivery fee. An invalid code gives no discount.
+      const coupon = couponDiscount(data.couponCode, subtotal + data.deliveryFee);
+      const totalAmount = Math.max(subtotal + data.deliveryFee - (coupon?.discount ?? 0), 0);
       const advancePaid = 200;
       const dueAmount = Math.max(totalAmount - advancePaid, 0);
 
