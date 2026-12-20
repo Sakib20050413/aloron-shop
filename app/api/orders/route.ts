@@ -41,14 +41,10 @@ export async function POST(request: Request) {
 
   try {
     const result = await prisma.$transaction(async (tx) => {
-      const product =
-        (await tx.product.findFirst({
-          where: { OR: [{ id: data.productId }, { slug: data.productId }, { code: data.productId }] },
-        })) ??
-        (await tx.product.findFirst({
-          where: { stock: { gte: data.quantity } },
-          orderBy: { createdAt: "asc" },
-        }));
+      // Only the product the customer chose. Never fall back to some other product.
+      const product = await tx.product.findFirst({
+        where: { OR: [{ id: data.productId }, { slug: data.productId }, { code: data.productId }] },
+      });
 
       if (!product || product.stock < data.quantity) {
         throw new Error("Product is unavailable or out of stock.");
